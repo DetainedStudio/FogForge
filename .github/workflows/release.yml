@@ -7,7 +7,7 @@ name: Build release
 
 on:
   push:
-    tags: ['v*']
+    tags: ['v*', '[0-9]*']
   workflow_dispatch:
     inputs:
       tag:
@@ -38,7 +38,7 @@ jobs:
         run: |
           $m = Select-String -Path src/DbdPackManager.cs -Pattern 'public const string Version = "([\d.]+)"' | Select-Object -First 1
           $ver = $m.Matches[0].Groups[1].Value
-          if ("v$ver" -ne $env:TAG) { throw "Tag $env:TAG does not match the version in the source code (v$ver). Use tag v$ver." }
+          if ($ver -ne $env:TAG.TrimStart('v')) { throw "Tag $env:TAG does not match the version in the source code ($ver). Use tag v$ver." }
           Write-Host "Building FogForge $ver"
 
       - name: Build FogForge.exe
