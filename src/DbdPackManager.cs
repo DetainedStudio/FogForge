@@ -26,7 +26,7 @@ using Microsoft.Win32;
 namespace DbdCustom
 {
     // Programmversion – bei jedem Release erhöhen und als Tag v<Version> auf GitHub veröffentlichen
-    static class AppInfo { public const string Version = "4.3.7"; }
+    static class AppInfo { public const string Version = "4.3.8"; }
 
     // ============================================================ Design
     static class UI
@@ -923,7 +923,12 @@ namespace DbdCustom
             using (var f = UI.F(9f, FontStyle.Bold)) UI.Txt(g, packs.Count(z => !z.Available).ToString(), f, UI.Dim, new RectangleF(sw - UI.S(60), top + UI.S(6), UI.S(38), UI.S(26)), StringAlignment.Far);
 
             int y0 = top + UI.S(38); int cardH = UI.S(128), gap = UI.S(14), x = UI.S(18), w = sw - UI.S(36);
-            float listH = H - y0 - UI.S(106);
+            // Live-Meldung vorab messen: mehrzeilig, nichts wird abgeschnitten
+            Color liveDot; string liveTxt = LiveText(out liveDot); bool liveWarn = liveDot != UI.Green;
+            float liveH;
+            using (var f = UI.F(liveWarn ? 9f : 8.5f, liveWarn ? FontStyle.Bold : FontStyle.Regular)) liveH = Math.Max(UI.S(30), g.MeasureString(liveTxt, f, (int)(w - UI.S(40))).Height + UI.S(16));
+            if (Math.Abs(liveH - lastLiveH) > 0.5f) { if (lastLiveH > 0) BeginInvoke((Action)Invalidate); lastLiveH = liveH; }
+            float listH = H - y0 - UI.S(78) - liveH;
             float secH = UI.S(34); bool anyAvail = packs.Any(z => z.Available);
             float maxScroll = Math.Max(0, packs.Count * (cardH + gap) + (anyAvail ? secH : 0) - listH);
             scroll = Math.Max(0, Math.Min(scroll, maxScroll));
@@ -991,17 +996,30 @@ namespace DbdCustom
                     g.DrawString(L.T("Noch keine Packs.\n\nLege Ordner wie „Cartoon“\nin den Ordner „Packs“."), f, b, new RectangleF(UI.S(24), y0 + UI.S(10), sw - UI.S(48), UI.S(200)));
 
             // Live-Status: was gerade mit GitHub abgeglichen / aktualisiert wird
-            liveRect = new RectangleF(UI.S(18), H - UI.S(92), sw - UI.S(36), UI.S(28));
+            liveRect = new RectangleF(UI.S(18), H - UI.S(64) - liveH, sw - UI.S(36), liveH);
             AddHot("live", liveRect, () => CheckNow(true), !busy && !checking, L.T("Klicken, um jetzt zu prüfen"));
             {
-                Color dot; string lt = LiveText(out dot); float hl = Hv("live");
-                using (var path = UI.Round(liveRect, UI.S(8))) using (var b = new SolidBrush(Color.FromArgb((int)(8 + 22 * hl), 255, 255, 255))) g.FillPath(b, path);
+                Color dot = liveDot; string lt = liveTxt; float hl = Hv("live");
+                using (var path = UI.Round(liveRect, UI.S(10)))
+                {
+                    // Hinweise (Update läuft, Server bereitet vor, offline) farbig hervorheben
+                    using (var b = new SolidBrush(liveWarn ? UI.A(dot, (int)(38 + 22 * hl)) : Color.FromArgb((int)(10 + 22 * hl), 255, 255, 255))) g.FillPath(b, path);
+                    using (var pen = new Pen(liveWarn ? UI.A(dot, 150) : Color.FromArgb(30, 255, 255, 255), UI.Sf(1f))) g.DrawPath(pen, path);
+                }
+                if (liveWarn)
+                {
+                    var bar = new RectangleF(liveRect.X, liveRect.Y + UI.S(6), UI.S(3), liveRect.Height - UI.S(12));
+                    using (var b = new SolidBrush(dot)) g.FillRectangle(b, bar);
+                }
                 float ph = (float)((Math.Sin(Environment.TickCount / 300.0) + 1) / 2);
                 bool spin = fetching || (busy && autoName != null) || livePending.Count > 0;
-                float cx = liveRect.X + UI.S(14), cyy = liveRect.Y + liveRect.Height / 2, rr0 = UI.Sf(3.5f);
+                float cx = liveRect.X + UI.S(18), cyy = liveRect.Y + Math.Min(liveRect.Height / 2, UI.S(15)), rr0 = UI.Sf(3.5f);
                 using (var b = new SolidBrush(UI.A(dot, (int)(60 + 60 * ph)))) g.FillEllipse(b, cx - rr0 * 2f, cyy - rr0 * 2f, rr0 * 4f, rr0 * 4f);
                 using (var b = new SolidBrush(spin ? UI.A(dot, (int)(140 + 115 * ph)) : dot)) g.FillEllipse(b, cx - rr0, cyy - rr0, rr0 * 2, rr0 * 2);
-                using (var f = UI.F(8.5f)) UI.Txt(g, lt, f, UI.Sub, new RectangleF(liveRect.X + UI.S(26), liveRect.Y, liveRect.Width - UI.S(32), liveRect.Height));
+                using (var f = UI.F(liveWarn ? 9f : 8.5f, liveWarn ? FontStyle.Bold : FontStyle.Regular))
+                using (var b = new SolidBrush(liveWarn ? UI.Text : UI.Sub))
+                using (var sf = new StringFormat { LineAlignment = StringAlignment.Center, Trimming = StringTrimming.None })
+                    g.DrawString(lt, f, b, new RectangleF(liveRect.X + UI.S(32), liveRect.Y + UI.S(2), liveRect.Width - UI.S(40), liveRect.Height - UI.S(4)), sf);
             }
 
             // Packs-Ordner-Knopf unten
@@ -1359,7 +1377,7 @@ namespace DbdCustom
         void FetchCatalog() { FetchCatalog(null); }
         // Live-Abgleich mit GitHub
         bool fetching, liveOk, catalogLive; DateTime liveAt = DateTime.MinValue, liveTry = DateTime.MinValue; List<string> livePending = new List<string>();
-        Timer livePoll, liveTick; RectangleF liveRect;
+        Timer livePoll, liveTick; RectangleF liveRect; float lastLiveH;
         HashSet<string> autoFailed = new HashSet<string>(StringComparer.OrdinalIgnoreCase); string autoName;
         // done(neue Packs, noch nicht lesbare Packs, Verbindung ok) – läuft im UI-Thread
         void FetchCatalog(Action<List<string>, List<string>, bool> done)
