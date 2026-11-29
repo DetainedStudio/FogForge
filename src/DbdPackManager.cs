@@ -26,7 +26,7 @@ using Microsoft.Win32;
 namespace DbdCustom
 {
     // Programmversion – bei jedem Release erhöhen und als Tag v<Version> auf GitHub veröffentlichen
-    static class AppInfo { public const string Version = "4.3.8"; }
+    static class AppInfo { public const string Version = "4.3.9"; }
 
     // ============================================================ Design
     static class UI
@@ -1115,8 +1115,8 @@ namespace DbdCustom
                 float rw0; using (var f = UI.F(9f, FontStyle.Bold)) rw0 = g.MeasureString(L.T("Deinstallieren"), f).Width + UI.S(40);
                 string ut = "⬆  " + L.T("Aktualisieren"); float uw; using (var f = UI.F(9f, FontStyle.Bold)) uw = g.MeasureString(ut, f).Width + UI.S(30);
                 var ur = new RectangleF((float)Math.Round(hr.Right - UI.S(18) - rw0 - UI.S(10) - uw), (float)Math.Round(hr.Y + UI.S(16)), (float)Math.Round(uw), UI.S(30));
-                bool canUp = !busy && !isActive;
-                AddHot("update", ur, () => DoUpdatePack(sel), canUp, isActive ? L.T("Zum Aktualisieren das Pack zuerst entladen.") : L.T("Neue Version herunterladen"));
+                bool canUp = !busy;
+                AddHot("update", ur, () => DoUpdatePack(sel), canUp, isActive ? L.T("Wird kurz entladen, aktualisiert und danach automatisch wieder geladen") : L.T("Neue Version herunterladen"));
                 float hu = Hv("update");
                 using (var path = UI.Round(ur, ur.Height / 2))
                 {
@@ -1468,7 +1468,7 @@ namespace DbdCustom
             if (!liveOk && liveTry != DateTime.MinValue && !fetching) { dot = UI.RedHi; return L.T("Offline – FogForge versucht es automatisch erneut."); }
             if (livePending.Count > 0) { dot = UI.Orange; return L.F("{0} wird auf dem Server vorbereitet …", string.Join(", ", livePending.ToArray())); }
             var up = packs.FirstOrDefault(x => !x.Available && x.Update && x.Name == active);
-            if (up != null) { dot = UI.Orange; return L.F("„{0}“ hat ein Update – zum Aktualisieren zuerst entladen.", up.Name); }
+            if (up != null) { dot = UI.Orange; return L.F("„{0}“ hat ein Update – klicke auf „Aktualisieren“.", up.Name); }
             if (fetching) { dot = UI.Green; return L.T("Server wird geprüft …"); }
             dot = UI.Green;
             if (liveAt == DateTime.MinValue) return L.T("Server wird geprüft …");
@@ -1626,6 +1626,11 @@ namespace DbdCustom
             var next = packs.FirstOrDefault(x => x.Name == keep) ?? packs.FirstOrDefault(x => x.Name == active) ?? packs.FirstOrDefault();
             sel = null; SelectPack(next, false);
             Invalidate();
+            if (reloadAfterLoad != null)
+            {
+                var rp = packs.FirstOrDefault(x => !x.Available && x.Name.Equals(reloadAfterLoad, StringComparison.OrdinalIgnoreCase)); reloadAfterLoad = null;
+                if (rp != null && IsHandleCreated) BeginInvoke((Action)(() => { if (busy) return; SelectPack(rp, false); DoActivate(); }));
+            }
             if (!busy && IsHandleCreated) BeginInvoke((Action)AutoUpdateNext);
             WarmThumbs(); if (catalogLive) WarmRemoteThumbs();
         }
@@ -2220,12 +2225,25 @@ namespace DbdCustom
                 else src.Extract(name, dest, (a, b) => { n = b; bw.ReportProgress(a * 100 / Math.Max(1, b), L.F("„{0}“ wird installiert … {1} / {2}", name, a, b)); });
             }, () => { Log(L.F("„{0}“ installiert ({1} Icons).", name, p.Total.ToString("N0"))); keepAfterLoad = name; }, "Pack installiert");
         }
-        string keepAfterLoad;
+        string keepAfterLoad, reloadAfterLoad;
         void DoUpdatePack(Pack p)
         {
             if (p == null || p.Available || p.Rem == null || busy) return;
-            if (p.Name == ActivePack()) { DarkDialog.Info(this, L.T("Aktualisieren"), L.T("Zum Aktualisieren das Pack zuerst entladen.")); return; }
             var rem = p.Rem; string name = p.Name, dest = packsDir;
+            if (p.Name == ActivePack())
+            {
+                // aktives Pack: automatisch entladen, aktualisieren und danach wieder ins Spiel laden
+                if (!CheckGameClosed()) return;
+                string game = gamePath; int restored = 0, removed = 0;
+                Log(L.F("„{0}“ wird entladen, aktualisiert und wieder geladen …", name));
+                Run(L.F("„{0}“ wird aktualisiert …", name), bw =>
+                {
+                    RestoreCore(bw, game, 0, 15, ref restored, ref removed);
+                    Remote.Install(rem, dest, (pc, t) => bw.ReportProgress(15 + pc * 85 / 100, t));
+                }, () => { Log(L.F("„{0}“ wurde aktualisiert.", name)); keepAfterLoad = name; reloadAfterLoad = name; }, "Pack installiert",
+                ex => { Log(L.F("Fehler: {0}", ex.Message)); DarkDialog.Info(this, L.T("Fehler"), ex.Message); });
+                return;
+            }
             Run(L.F("„{0}“ wird heruntergeladen …", name), bw => Remote.Install(rem, dest, (pc, t) => bw.ReportProgress(pc, t)),
                 () => { Log(L.F("„{0}“ wurde aktualisiert.", name)); keepAfterLoad = name; }, "Pack installiert");
         }
