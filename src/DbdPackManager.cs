@@ -26,7 +26,7 @@ using Microsoft.Win32;
 namespace DbdCustom
 {
     // Programmversion – bei jedem Release erhöhen und als Tag v<Version> auf GitHub veröffentlichen
-    static class AppInfo { public const string Version = "4.3.9"; }
+    static class AppInfo { public const string Version = "4.4.0"; }
 
     // ============================================================ Design
     static class UI
@@ -1023,7 +1023,26 @@ namespace DbdCustom
             }
 
             // Packs-Ordner-Knopf unten
-            var rb = new RectangleF(UI.S(18), H - UI.S(56), sw - UI.S(36), UI.S(38));
+            var rb = new RectangleF(UI.S(18), H - UI.S(56), sw - UI.S(36) - UI.S(46), UI.S(38));
+            // Spenden-Knopf (Herz) rechts daneben
+            var db = new RectangleF(rb.Right + UI.S(8), rb.Y, UI.S(38), rb.Height);
+            AddHot("donate", db, OpenDonate, true, L.T("FogForge unterstützen – Spenden über PayPal"));
+            {
+                float hd = Hv("donate"); Color pink = Color.FromArgb(255, 90, 130);
+                using (var path = UI.Round(db, UI.S(10)))
+                {
+                    using (var b = new SolidBrush(UI.A(pink, (int)(34 + 50 * hd)))) g.FillPath(b, path);
+                    using (var pen = new Pen(UI.A(pink, (int)(130 + 100 * hd)), UI.Sf(1.2f))) g.DrawPath(pen, path);
+                }
+                float hs = UI.Sf(8.5f) * (1 + 0.12f * hd), hx = db.X + db.Width / 2, hy = db.Y + db.Height / 2 + UI.Sf(0.5f);
+                using (var hp = new System.Drawing.Drawing2D.GraphicsPath())
+                {
+                    hp.AddBezier(hx, hy + hs * 0.95f, hx - hs * 1.25f, hy + hs * 0.1f, hx - hs * 1.15f, hy - hs * 0.95f, hx, hy - hs * 0.35f);
+                    hp.AddBezier(hx, hy - hs * 0.35f, hx + hs * 1.15f, hy - hs * 0.95f, hx + hs * 1.25f, hy + hs * 0.1f, hx, hy + hs * 0.95f);
+                    hp.CloseFigure();
+                    using (var b = new SolidBrush(UI.Mix(pink, Color.White, 0.15f * hd))) g.FillPath(b, hp);
+                }
+            }
             AddHot("folder", rb, () => Process.Start("explorer.exe", "\"" + packsDir + "\""), true, L.T("Neue Packs einfach als Ordner hier hineinlegen – sie erscheinen automatisch."));
             float hf = Hv("folder");
             using (var path = UI.Round(rb, UI.S(10)))
@@ -1032,6 +1051,13 @@ namespace DbdCustom
                 using (var pen = new Pen(Color.FromArgb(40, 255, 255, 255))) g.DrawPath(pen, path);
             }
             using (var f = UI.F(9.5f, FontStyle.Bold)) UI.Txt(g, "＋  " + L.T("Packs-Ordner öffnen"), f, UI.Sub, rb, StringAlignment.Center);
+        }
+
+        const string DonateUrl = "https://www.paypal.com/donate/?hosted_button_id=BBTSNM3CWNY94";
+        void OpenDonate()
+        {
+            try { Process.Start(new ProcessStartInfo(DonateUrl) { UseShellExecute = true }); }
+            catch { try { Clipboard.SetText(DonateUrl); } catch { } }
         }
 
         float Badge(Graphics g, string s, Color c, float x, float y)
