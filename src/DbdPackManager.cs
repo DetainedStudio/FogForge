@@ -26,7 +26,7 @@ using Microsoft.Win32;
 namespace DbdCustom
 {
     // Programmversion – bei jedem Release erhöhen und als Tag v<Version> auf GitHub veröffentlichen
-    static class AppInfo { public const string Version = "4.4.0"; }
+    static class AppInfo { public const string Version = "4.4.1"; }
 
     // ============================================================ Design
     static class UI
@@ -872,6 +872,31 @@ namespace DbdCustom
             }
             using (var f = UI.F(9.5f, FontStyle.Bold)) UI.Txt(g, gs, f, gameOk ? UI.Mix(UI.Text, UI.Green, 0.25f) : UI.Mix(UI.Text, UI.RedHi, 0.45f), new RectangleF(rg.X + UI.S(35), top, rg.Width - UI.S(38), ch));
 
+            // Spenden: pinke Glas-Pille mit Herz und Text
+            RectangleF rd;
+            {
+                string dt = L.T("Spenden"); Color pink = Color.FromArgb(255, 92, 138);
+                float dw; using (var f = UI.F(9.5f, FontStyle.Bold)) dw = g.MeasureString(dt, f).Width + UI.S(46);
+                rd = new RectangleF(rg.X - UI.S(10) - dw, top, dw, ch);
+                AddHot("donate", rd, OpenDonate, true, L.T("FogForge unterstützen – Spenden über PayPal"));
+                float hd = Hv("donate");
+                using (var path = UI.Round(rd, ch / 2))
+                {
+                    using (var b = new SolidBrush(Color.FromArgb((int)(16 + 18 * hd), 255, 255, 255))) g.FillPath(b, path);
+                    using (var b = new LinearGradientBrush(new RectangleF(rd.X - 1, rd.Y, rd.Width + 2, rd.Height), UI.A(pink, (int)(70 + 50 * hd)), UI.A(pink, 10), 0f)) g.FillPath(b, path);
+                    using (var p = new Pen(UI.A(pink, (int)(110 + 110 * hd)), 1f)) g.DrawPath(p, path);
+                }
+                float hs = UI.Sf(7f) * (1 + 0.12f * hd), hx = rd.X + UI.S(19), hy = cy + UI.Sf(0.5f);
+                using (var hp = new GraphicsPath())
+                {
+                    hp.AddBezier(hx, hy + hs * 0.95f, hx - hs * 1.25f, hy + hs * 0.1f, hx - hs * 1.15f, hy - hs * 0.95f, hx, hy - hs * 0.35f);
+                    hp.AddBezier(hx, hy - hs * 0.35f, hx + hs * 1.15f, hy - hs * 0.95f, hx + hs * 1.25f, hy + hs * 0.1f, hx, hy + hs * 0.95f);
+                    hp.CloseFigure();
+                    using (var b = new SolidBrush(UI.Mix(pink, Color.White, 0.2f * hd))) g.FillPath(b, hp);
+                }
+                using (var f = UI.F(9.5f, FontStyle.Bold)) UI.Txt(g, dt, f, UI.Mix(UI.Text, pink, 0.3f), new RectangleF(rd.X + UI.S(32), top, rd.Width - UI.S(36), ch));
+            }
+
             // Programm-Update verfügbar: Glas-Knopf mit Lichtschimmer
             updRect = RectangleF.Empty;
             if (appUpd != null)
@@ -881,7 +906,7 @@ namespace DbdCustom
                 using (var f = UI.F(9.5f, FontStyle.Bold)) utw = g.MeasureString(ut, f).Width;
                 using (var f = UI.F(8.5f)) uvw = g.MeasureString(uv, f).Width;
                 float uw = utw + uvw + UI.S(56);
-                var ru = new RectangleF(rg.X - UI.S(10) - uw, top, uw, ch); updRect = ru;
+                var ru = new RectangleF(rd.X - UI.S(10) - uw, top, uw, ch); updRect = ru;
                 AddHot("upd", ru, DoAppUpdate, !busy, L.F("FogForge {0} ist verfügbar – klicken zum Aktualisieren", uv));
                 float hu = Hv("upd");
                 using (var path = UI.Round(ru, ch / 2))
@@ -1023,26 +1048,7 @@ namespace DbdCustom
             }
 
             // Packs-Ordner-Knopf unten
-            var rb = new RectangleF(UI.S(18), H - UI.S(56), sw - UI.S(36) - UI.S(46), UI.S(38));
-            // Spenden-Knopf (Herz) rechts daneben
-            var db = new RectangleF(rb.Right + UI.S(8), rb.Y, UI.S(38), rb.Height);
-            AddHot("donate", db, OpenDonate, true, L.T("FogForge unterstützen – Spenden über PayPal"));
-            {
-                float hd = Hv("donate"); Color pink = Color.FromArgb(255, 90, 130);
-                using (var path = UI.Round(db, UI.S(10)))
-                {
-                    using (var b = new SolidBrush(UI.A(pink, (int)(34 + 50 * hd)))) g.FillPath(b, path);
-                    using (var pen = new Pen(UI.A(pink, (int)(130 + 100 * hd)), UI.Sf(1.2f))) g.DrawPath(pen, path);
-                }
-                float hs = UI.Sf(8.5f) * (1 + 0.12f * hd), hx = db.X + db.Width / 2, hy = db.Y + db.Height / 2 + UI.Sf(0.5f);
-                using (var hp = new System.Drawing.Drawing2D.GraphicsPath())
-                {
-                    hp.AddBezier(hx, hy + hs * 0.95f, hx - hs * 1.25f, hy + hs * 0.1f, hx - hs * 1.15f, hy - hs * 0.95f, hx, hy - hs * 0.35f);
-                    hp.AddBezier(hx, hy - hs * 0.35f, hx + hs * 1.15f, hy - hs * 0.95f, hx + hs * 1.25f, hy + hs * 0.1f, hx, hy + hs * 0.95f);
-                    hp.CloseFigure();
-                    using (var b = new SolidBrush(UI.Mix(pink, Color.White, 0.15f * hd))) g.FillPath(b, hp);
-                }
-            }
+            var rb = new RectangleF(UI.S(18), H - UI.S(56), sw - UI.S(36), UI.S(38));
             AddHot("folder", rb, () => Process.Start("explorer.exe", "\"" + packsDir + "\""), true, L.T("Neue Packs einfach als Ordner hier hineinlegen – sie erscheinen automatisch."));
             float hf = Hv("folder");
             using (var path = UI.Round(rb, UI.S(10)))
