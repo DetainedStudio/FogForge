@@ -26,7 +26,7 @@ using Microsoft.Win32;
 namespace DbdCustom
 {
     // Programmversion – bei jedem Release erhöhen und als Tag v<Version> auf GitHub veröffentlichen
-    static class AppInfo { public const string Version = "4.4.1"; }
+    static class AppInfo { public const string Version = "4.4.2"; }
 
     // ============================================================ Design
     static class UI
@@ -382,7 +382,7 @@ namespace DbdCustom
         public HelpDialog()
         {
             FormBorderStyle = FormBorderStyle.None; ShowInTaskbar = false; StartPosition = FormStartPosition.CenterParent;
-            BackColor = Color.FromArgb(16, 15, 20); Size = new Size(UI.S(920), UI.S(580)); Text = L.T("Hilfe");
+            BackColor = Color.FromArgb(16, 15, 20); Size = new Size(UI.S(940), Math.Min(UI.S(700), Screen.PrimaryScreen.WorkingArea.Height - UI.S(40))); Text = L.T("Hilfe");
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
             KeyPreview = true; KeyDown += (s, e) => { if (e.KeyCode == Keys.Escape) Close(); else if (e.KeyCode == Keys.Down) { sel = Math.Min(L.FaqQ.Length - 1, sel + 1); Invalidate(); } else if (e.KeyCode == Keys.Up) { sel = Math.Max(0, sel - 1); Invalidate(); } };
         }
@@ -411,11 +411,20 @@ namespace DbdCustom
 
             // Fragenliste mit Nummern
             float lx = UI.S(14), lw = UI.S(330), y = th + UI.S(14); qr.Clear();
-            using (var f = UI.F(10f, FontStyle.Bold)) using (var fn = UI.F(8.5f, FontStyle.Bold))
+            // Schriftgröße so wählen, dass alle Fragen in die Liste passen (lange Übersetzungen)
+            float fs = 10f;
+            for (; fs > 8f; fs -= 0.5f)
+                using (var tf = UI.F(fs, FontStyle.Bold))
+                {
+                    float tot = 0;
+                    for (int i = 0; i < L.FaqQ.Length; i++) tot += Math.Max(UI.S(40), g.MeasureString(L.T(L.FaqQ[i]), tf, (int)(lw - UI.S(64))).Height + UI.S(14)) + UI.S(3);
+                    if (tot <= H - y - UI.S(48)) break;
+                }
+            using (var f = UI.F(fs, FontStyle.Bold)) using (var fn = UI.F(8.5f, FontStyle.Bold))
                 for (int i = 0; i < L.FaqQ.Length; i++)
                 {
                     string q = L.T(L.FaqQ[i]);
-                    float h = Math.Max(UI.S(42), g.MeasureString(q, f, (int)(lw - UI.S(64))).Height + UI.S(18));
+                    float h = Math.Max(UI.S(40), g.MeasureString(q, f, (int)(lw - UI.S(64))).Height + UI.S(14));
                     var r = new RectangleF(lx, y, lw, h); qr.Add(r);
                     bool isSel = i == sel, isOver = i == over;
                     if (isSel || isOver)
@@ -427,7 +436,7 @@ namespace DbdCustom
                     using (var b = new SolidBrush(isSel ? UI.Text : (isOver ? UI.Text : UI.Sub)))
                     using (var sf = new StringFormat { LineAlignment = StringAlignment.Center })
                         g.DrawString(q, f, b, new RectangleF(r.X + UI.S(44), r.Y, lw - UI.S(56), h), sf);
-                    y += h + UI.S(4);
+                    y += h + UI.S(3);
                 }
             using (var p = new Pen(Color.FromArgb(30, 255, 255, 255))) g.DrawLine(p, lx + lw + UI.S(14), th + UI.S(14), lx + lw + UI.S(14), H - UI.S(44));
 
@@ -640,6 +649,9 @@ namespace DbdCustom
             m.Add("\u21BB", L.T("Nach Updates suchen"), () => CheckNow(true), !busy && !checking);
             m.Add(autoReapply ? "\u2611" : "\u2610", L.T("Packs nach Spiel-Updates automatisch neu anwenden"), () => { autoReapply = !autoReapply; SaveGamePath(); Log(autoReapply ? L.T("Packs werden nach Spiel-Updates automatisch neu angewendet.") : L.T("Nach Spiel-Updates wird vorher gefragt.")); });
             if (iconOv.Count > 0) m.Add("\u2605", L.F("Einzel-Icons zurücksetzen ({0})", iconOv.Count), ResetOverrides, !busy);
+            m.Sep();
+            m.Add("\u2193", L.T("Packs aus Datei installieren …"), PickPackSource, !busy);
+            m.Add("\u2191", L.T("Ausgewähltes Pack als ZIP speichern"), DoZip, !busy && sel != null && !sel.Available);
             m.Sep();
             m.Add("\uD83C\uDFAE", L.T("Spielordner ändern …"), ChooseGame, !busy);
             m.FormClosed += (s, e) => { menuClosed = DateTime.Now; m.Dispose(); };
